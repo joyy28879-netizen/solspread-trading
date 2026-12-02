@@ -1,0 +1,25 @@
+{
+  "name": "solspread-desk",
+  "version": "1.0.0",
+  "description": "Solana long-tail cross-DEX slippage estimator, priority-fee monitor, and paper-trading execution desk powered by CoinGecko API + Solana JSON-RPC.",
+  "type": "module",
+  "main": "lib/server.mjs",
+  "scripts": {
+    "start": "node lib/server.mjs",
+    "test": "node --test tests/solspread.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "solana",
+    "coingecko",
+    "dex",
+    "slippage",
+    "paper-trading",
+    "priority-fees",
+    "defi",
+    "superteam"
+  ],
+  "license": "MIT"
+}

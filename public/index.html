@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolSpread Desk — Solana Long-Tail Cross-DEX Slippage &amp; Execution Terminal</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="2" width="20" height="20" rx="5" fill="#0d1828" stroke="#14f195" stroke-width="1.5"/>
+            <path d="M6.5 15.5L10.5 11.5L13.5 13.5L17.5 8.5" stroke="#14f195" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6.5 17.5L17.5 12.2" stroke="#9945ff" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">SolSpread Desk</div>
+          <div class="brand-sub">Solana Long-Tail Slippage &amp; Paper Execution</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Workspace Views">
+        <button class="nav-tab active" data-tab="desk" id="tab-btn-desk">Market Desk</button>
+        <button class="nav-tab" data-tab="slippage" id="tab-btn-slippage">Slippage &amp; Routing</button>
+        <button class="nav-tab" data-tab="paper" id="tab-btn-paper">Paper Execution</button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="status-pill" id="cg-status-pill" title="CoinGecko API Feed Status">
+          <span class="dot dot-green"></span>
+          <span id="cg-status-text">CoinGecko</span>
+        </div>
+        <div class="status-pill" id="sol-status-pill" title="Solana JSON-RPC Status">
+          <span class="dot dot-purple"></span>
+          <span id="sol-status-text">Slot —</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="open-key-drawer-btn">API Key</button>
+        <button class="btn btn-accent btn-sm" id="connect-wallet-btn">Connect Wallet</button>
+        <a class="cg-badge" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
+          Powered by CoinGecko API
+        </a>
+      </div>
+    </header>
+
+    <!-- KPI Ribbon -->
+    <section class="kpi-strip" aria-label="Key Market Metrics">
+      <div class="kpi-card">
+        <div class="kpi-label">SOL / USD (CoinGecko)</div>
+        <div class="kpi-row">
+          <span class="kpi-value mono" id="kpi-sol-price">$—</span>
+          <span class="kpi-delta mono" id="kpi-sol-change">—</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Solana Priority Fee (p50 / p75 / p95)</div>
+        <div class="kpi-row">
+          <span class="kpi-value mono" id="kpi-fee-tiers">—</span>
+          <span class="kpi-sub mono" id="kpi-fee-usd">p75: $—</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Top $25k Cross-DEX Alpha</div>
+        <div class="kpi-row">
+          <span class="kpi-value mono accent-green" id="kpi-top-alpha">—</span>
+          <span class="kpi-sub mono" id="kpi-top-alpha-usd">—</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Paper Desk Equity &amp; Split Savings</div>
+        <div class="kpi-row">
+          <span class="kpi-value mono" id="kpi-equity">$100,000</span>
+          <span class="kpi-delta mono" id="kpi-equity-pnl">+$0.00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Views -->
+    <main class="main-content">
+      <!-- TAB 1: MARKET DESK -->
+      <section class="tab-panel active" id="panel-desk">
+        <div class="grid-desk">
+          <div class="card card-table">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Solana Long-Tail Markets &amp; $25k Split-Route Alpha</h2>
+                <p class="card-sub">Live CoinGecko pricing enriched with Raydium, Orca, Meteora &amp; PumpSwap depth curves</p>
+              </div>
+              <div class="filter-bar">
+                <input type="text" id="market-search" class="input input-sm" placeholder="Filter symbol / category..." />
+                <div class="segmented" id="tier-filter">
+                  <button class="seg-btn active" data-tier="all">All</button>
+                  <button class="seg-btn" data-tier="Long-Tail">Long-Tail</button>
+                  <button class="seg-btn" data-tier="Mid-Cap">Mid-Cap</button>
+                </div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Token</th>
+                    <th class="num">Price (USD)</th>
+                    <th class="num">24h %</th>
+                    <th class="num">Pool Depth</th>
+                    <th>Best Single @ $25k</th>
+                    <th class="num">Split @ $25k</th>
+                    <th class="num">Alpha Saved</th>
+                  </tr>
+                </thead>
+                <tbody id="market-tbody">
+                  <tr><td colspan="7" class="empty-cell">Loading Solana markets...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="desk-side">
+            <!-- Selected Token Cross-DEX Comparator -->
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h2 class="card-title" id="comp-title">Cross-DEX Pool Comparator</h2>
+                  <p class="card-sub" id="comp-sub">$15,000 BUY execution across Solana venues</p>
+                </div>
+                <div class="btn-group">
+                  <button class="btn btn-xs btn-ghost" id="btn-open-slippage">Curve &rarr;</button>
+                  <button class="btn btn-xs btn-accent" id="btn-open-paper">Trade</button>
+                </div>
+              </div>
+              <div id="comp-pools" class="pool-list"></div>
+              <div class="comp-footer" id="comp-summary"></div>
+            </div>
+
+            <!-- Solana Wallet & Priority Fee Inspector -->
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h2 class="card-title">Solana Wallet &amp; Priority-Fee Inspector</h2>
+                  <p class="card-sub">Live JSON-RPC balance + SPL valuation via CoinGecko</p>
+                </div>
+                <button class="btn btn-xs btn-ghost" id="btn-sample-wallet" title="Inspect a real Solana treasury pubkey">Sample</button>
+              </div>
+              <div class="wallet-form">
+                <input type="text" id="wallet-pubkey-input" class="input input-sm mono" placeholder="Paste Solana pubkey or connect Phantom..." />
+                <button class="btn btn-sm btn-primary" id="btn-inspect-wallet">Inspect</button>
+              </div>
+              <div id="wallet-result" class="wallet-result">
+                <div class="fee-matrix" id="fee-matrix"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SLIPPAGE & ROUTING LAB -->
+      <section class="tab-panel" id="panel-slippage">
+        <div class="controls-bar card">
+          <div class="control-group">
+            <label for="slip-token-select">Token</label>
+            <select id="slip-token-select" class="select"></select>
+          </div>
+          <div class="control-group">
+            <label>Side</label>
+            <div class="segmented" id="slip-side-toggle">
+              <button class="seg-btn active" data-side="buy">BUY</button>
+              <button class="seg-btn" data-side="sell">SELL</button>
+            </div>
+          </div>
+          <div class="control-group slider-group">
+            <label for="slip-size-slider">Order Notional: <strong class="mono accent-green" id="slip-size-label">$15,000</strong></label>
+            <input type="range" id="slip-size-slider" min="500" max="50000" step="500" value="15000" />
+          </div>
+          <div class="control-group">
+            <label>Priority Tier</label>
+            <div class="segmented" id="slip-fee-tier">
+              <button class="seg-btn" data-tier="standard">p50</button>
+              <button class="seg-btn active" data-tier="fast">p75</button>
+              <button class="seg-btn" data-tier="turbo">p95</button>
+            </div>
+          </div>
+          <button class="btn btn-accent btn-sm" id="slip-send-to-paper">Send to Paper Ticket &rarr;</button>
+        </div>
+
+        <div class="grid-slippage">
+          <div class="card chart-card">
+            <div class="card-header compact">
+              <div>
+                <h2 class="card-title" id="chart-title">Slippage vs. Trade Size Curve</h2>
+                <p class="card-sub">Comparing Best Single-DEX vs. Optimal Convex Split-Route (bps all-in including Solana priority fee)</p>
+              </div>
+              <div class="chart-legend">
+                <span class="leg"><i class="swatch sw-red"></i>Median DEX</span>
+                <span class="leg"><i class="swatch sw-amber"></i>Best Single DEX</span>
+                <span class="leg"><i class="swatch sw-green"></i>Optimal Split</span>
+              </div>
+            </div>
+            <div class="svg-container" id="slippage-svg-wrap"></div>
+          </div>
+
+          <div class="slippage-side">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h2 class="card-title">Optimal Cross-DEX Split Allocation</h2>
+                  <p class="card-sub" id="route-rec-sub">Convex KKT multi-venue liquidity solver</p>
+                </div>
+                <span class="pill pill-green mono" id="route-savings-pill">Save — bps</span>
+              </div>
+              <div class="alloc-bar" id="alloc-bar"></div>
+              <div class="alloc-legs" id="alloc-legs"></div>
+              <div class="cost-breakdown" id="cost-breakdown"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <h2 class="card-title">Single-Venue vs. Split Comparison</h2>
+              </div>
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Venue</th>
+                    <th class="num">Pool Liq</th>
+                    <th class="num">Fee</th>
+                    <th class="num">Impact</th>
+                    <th class="num">All-In bps</th>
+                  </tr>
+                </thead>
+                <tbody id="slip-venue-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PAPER EXECUTION DESK -->
+      <section class="tab-panel" id="panel-paper">
+        <div class="grid-paper">
+          <!-- Order Ticket -->
+          <div class="card ticket-card">
+            <div class="card-header compact">
+              <div>
+                <h2 class="card-title">Paper-Trading Order Ticket</h2>
+                <p class="card-sub">Simulate Solana long-tail fills against live CoinGecko spot</p>
+              </div>
+              <span class="pill pill-purple mono" id="ticket-cash-pill">Cash: $—</span>
+            </div>
+
+            <form id="paper-order-form" class="ticket-form">
+              <div class="form-row">
+                <label for="paper-token-select">Solana Token</label>
+                <select id="paper-token-select" class="select"></select>
+              </div>
+
+              <div class="form-row-2">
+                <div>
+                  <label>Order Side</label>
+                  <div class="segmented full" id="paper-side-toggle">
+                    <button type="button" class="seg-btn active buy" data-side="buy">BUY</button>
+                    <button type="button" class="seg-btn sell" data-side="sell">SELL</button>
+                  </div>
+                </div>
+                <div>
+                  <label>Execution Mode</label>
+                  <div class="segmented full" id="paper-mode-toggle">
+                    <button type="button" class="seg-btn active" data-mode="split">Split Route</button>
+                    <button type="button" class="seg-btn" data-mode="single">Single DEX</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label for="paper-notional-input">Notional USD ($100 – $50,000)</label>
+                <input type="number" id="paper-notional-input" class="input mono" min="100" max="50000" step="100" value="10000" required />
+                <div class="quick-sizes">
+                  <button type="button" class="chip" data-size="1000">$1k</button>
+                  <button type="button" class="chip" data-size="5000">$5k</button>
+                  <button type="button" class="chip" data-size="15000">$15k</button>
+                  <button type="button" class="chip" data-size="25000">$25k</button>
+                  <button type="button" class="chip" data-size="50000">$50k</button>
+                </div>
+              </div>
+
+              <div class="quote-preview" id="paper-quote-preview">
+                <div class="qp-row"><span>CoinGecko Mid</span><strong class="mono" id="qp-mid">$—</strong></div>
+                <div class="qp-row"><span>Est. Fill Price</span><strong class="mono" id="qp-fill">$—</strong></div>
+                <div class="qp-row"><span>Est. Slippage + Pool Fee</span><strong class="mono" id="qp-slip">— bps</strong></div>
+                <div class="qp-row"><span>Solana Priority Fee (p75)</span><strong class="mono" id="qp-prio">$—</strong></div>
+                <div class="qp-row highlight"><span>Savings vs. Best Single DEX</span><strong class="mono accent-green" id="qp-save">—</strong></div>
+                <div class="qp-route mono" id="qp-route">Route: —</div>
+              </div>
+
+              <button type="submit" class="btn btn-accent btn-full" id="paper-submit-btn">Execute Simulated BUY ($10,000)</button>
+              <div id="paper-feedback" class="feedback-msg" role="status"></div>
+            </form>
+          </div>
+
+          <!-- Right: Scorecard + Positions + Blotter -->
+          <div class="paper-right">
+            <div class="scorecard-grid" id="scorecard-grid">
+              <div class="score-tile">
+                <span class="st-label">Total Equity</span>
+                <strong class="st-val mono" id="sc-equity">$—</strong>
+                <span class="st-sub mono" id="sc-pnl">PnL: —</span>
+              </div>
+              <div class="score-tile">
+                <span class="st-label">Weighted Avg Slippage</span>
+                <strong class="st-val mono" id="sc-slip">— bps</strong>
+                <span class="st-sub mono" id="sc-vol">Vol: $—</span>
+              </div>
+              <div class="score-tile">
+                <span class="st-label">Avg Split Alpha Saved</span>
+                <strong class="st-val mono accent-green" id="sc-bps-saved">— bps</strong>
+                <span class="st-sub mono" id="sc-splits">Split trades: —</span>
+              </div>
+              <div class="score-tile">
+                <span class="st-label">Cumulative USD Saved</span>
+                <strong class="st-val mono accent-green" id="sc-usd-saved">$—</strong>
+                <span class="st-sub mono" id="sc-prio">SOL Fees: $—</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <h2 class="card-title">Open Paper Positions (Marked to CoinGecko Spot)</h2>
+              </div>
+              <div class="table-wrap short-table">
+                <table class="data-table compact-table">
+                  <thead>
+                    <tr>
+                      <th>Token</th>
+                      <th class="num">Qty</th>
+                      <th class="num">Avg Entry</th>
+                      <th class="num">Mark</th>
+                      <th class="num">Value</th>
+                      <th class="num">Unrealized PnL</th>
+                      <th class="num">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="positions-tbody">
+                    <tr><td colspan="7" class="empty-cell">No open positions yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h2 class="card-title">Execution Blotter</h2>
+                  <p class="card-sub">Every fill benchmarked against single-venue Solana DEX execution</p>
+                </div>
+                <div class="btn-group">
+                  <a class="btn btn-xs btn-ghost" href="/api/portfolio/export?format=csv" download="solspread-blotter.csv">Export CSV</a>
+                  <a class="btn btn-xs btn-ghost" href="/api/portfolio/export?format=json" download="solspread-blotter.json">Export JSON</a>
+                  <button class="btn btn-xs btn-danger" id="btn-reset-portfolio">Reset</button>
+                </div>
+              </div>
+              <div class="table-wrap blotter-table">
+                <table class="data-table compact-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Side</th>
+                      <th>Token</th>
+                      <th>Route</th>
+                      <th class="num">Notional</th>
+                      <th class="num">Fill</th>
+                      <th class="num">Slippage</th>
+                      <th class="num">Saved vs Single</th>
+                    </tr>
+                  </thead>
+                  <tbody id="blotter-tbody">
+                    <tr><td colspan="8" class="empty-cell">No paper trades executed yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div>
+        <strong>SolSpread Desk</strong> · Institutional Solana Long-Tail Slippage &amp; Execution Simulator · Zero external npm dependencies (Node.js 22)
+      </div>
+      <div class="footer-right">
+        <span id="footer-rpc-label">Solana JSON-RPC: mainnet-beta</span>
+        <span>·</span>
+        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer" class="accent-green">
+          Powered by CoinGecko API
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- In-Memory CoinGecko API Key Drawer Modal -->
+  <div class="modal-backdrop hidden" id="key-drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="key-drawer-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="key-drawer-title">CoinGecko API Key (In-Memory Session Only)</h3>
+          <p class="card-sub">Test or activate a Demo (`CG-...`) or Pro/Analyst key without writing to disk, cookies, or localStorage.</p>
+        </div>
+        <button class="btn btn-xs btn-ghost" id="close-key-drawer-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="cg-key-tier">API Tier</label>
+          <select id="cg-key-tier" class="select">
+            <option value="auto">Auto-Detect (CG- prefix = Demo, otherwise Pro/Analyst)</option>
+            <option value="demo">CoinGecko Demo API (x-cg-demo-api-key)</option>
+            <option value="pro">CoinGecko Pro / Analyst API (x-cg-pro-api-key)</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="cg-key-input">API Key</label>
+          <input type="password" id="cg-key-input" class="input mono" autocomplete="off" placeholder="Paste CG-... or Pro API key" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-test-key">Test Key Only</button>
+          <button type="button" class="btn btn-accent btn-sm" id="btn-apply-key">Test &amp; Activate In-Memory</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-clear-key">Clear Key</button>
+        </div>
+        <div id="key-test-result" class="key-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
